@@ -2646,7 +2646,7 @@ async function api(path, opts = {}) {
    Аккаунт общий с «Орфографом»: тот же ник и пароль (ru_set_password / ru_login).
    Копия прогресса Формулографа хранится отдельно (fg_save_backup / fg_load_backup). */
 var backupDirty = false;
-const backupData = () => ({ v: 1, at: Date.now(), state, prefs: { skin: prefs.skin, anim: prefs.anim, lbPeriod: prefs.lbPeriod, mode: prefs.mode, kind: prefs.kind, sec: prefs.sec },
+const backupData = () => ({ v: 1, at: Date.now(), state, prefs: { skin: prefs.skin, examDate: prefs.examDate, anim: prefs.anim, lbPeriod: prefs.lbPeriod, mode: prefs.mode, kind: prefs.kind, sec: prefs.sec },
   me: { avatar: me.avatar || "", status: me.status || "" } });
 async function backupMaybe(force) {
   if (!lbOn() || !me.name) return;
@@ -3623,8 +3623,35 @@ html.orf .olab i{display:block;height:6px;border-radius:6px;background:var(--sun
 html.orf .olab i s{display:block;height:100%;border-radius:6px;background:var(--tc)}
 html.orf .olab em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--tc)}
 /* режим «маршрут» скрывает тренировку, и наоборот */
-html.orf.orf-route #view-train>:not(.ogoal):not(.oroute){display:none!important}
-html.orf:not(.orf-route) .oroute{display:none!important}
+html.orf.orf-route #view-train>:not(.ogoal):not(.oroute):not(.oexam){display:none!important}
+html.orf:not(.orf-route) .oroute,html.orf:not(.orf-route) .oexam{display:none!important}
+/* отсчёт до ЕГЭ и план на сегодня */
+html.orf .oexam{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;margin:0 0 4px;box-shadow:0 3px 0 var(--line)}
+html.orf .ex-top{display:flex;gap:12px;align-items:center}
+html.orf .ex-days{flex:none;width:74px;height:74px;border-radius:18px;background:var(--le,#FFD84D);color:#141733;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+html.orf .ex-days b{font:800 28px var(--f-display)}
+html.orf .ex-days span{font:700 12px var(--f-body);margin-top:3px}
+html.orf .ex-t b{display:block;font:700 16px var(--f-display);color:var(--ink)}
+html.orf .ex-t small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+html.orf .ex-ch{color:var(--accent);font-weight:600;font-size:12.5px;padding:0;background:none;border:0;cursor:pointer}
+html.orf .ex-h{font:700 13px var(--f-body);color:var(--muted);margin:12px 0 6px}
+html.orf .ex-it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 4px;border:0;border-top:1px solid var(--line);background:none;font:14px var(--f-body);color:var(--ink);cursor:pointer}
+html.orf .ex-it i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:#fff}
+html.orf .ex-it.ok i{background:var(--ok);border-color:var(--ok)}
+html.orf .ex-it.ok span{color:var(--muted);text-decoration:line-through}
+html.orf .ex-it span{flex:1}
+html.orf .ex-it em{font-style:normal;font-size:20px;color:var(--muted)}
+html.orf .ex-it:disabled{opacity:1;cursor:default}
+html.orf .ex-edit{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+html.orf .ex-edit input{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font:16px var(--f-body);background:var(--sunk);color:var(--ink)}
+html.orf .ex-edit .row{display:flex;gap:8px;flex-wrap:wrap}
+html.orf[data-skin="brutal"] .oexam{border:3px solid #000;border-radius:0;box-shadow:6px 6px 0 #000}
+html.orf[data-skin="brutal"] .ex-days{border-radius:0;border:3px solid #000;background:#FFD600}
+html.orf[data-skin="poster"] .oexam,html.orf[data-skin="paper"] .oexam{border:2px solid var(--ink);border-radius:4px;box-shadow:3px 3px 0 var(--ink)}
+html.orf[data-skin="pixel"] .oexam,html.orf[data-skin="pixel"] .ex-days{border-radius:0}
+html.orf[data-skin="blueprint"] .oexam,html.orf[data-skin="chalk"] .oexam{background:transparent;box-shadow:none}
+html.orf[data-skin="chalk"] .oexam{border:2px dashed rgba(244,241,230,.5)}
+html.orf[data-skin="blueprint"] .oexam{border:1.5px solid #fff;border-radius:0}
 html.orf .oback{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 html.orf .oback button{font:600 14px var(--f-body);color:var(--accent);background:none;border:0;cursor:pointer;padding:4px 0}
 html.orf .oback span{margin-left:auto;font:700 12px var(--f-body);padding:4px 10px;border-radius:99px;color:#fff;background:var(--tc,var(--accent))}
@@ -3775,13 +3802,68 @@ html.orf[data-skin="matrix"] .olab b,html.orf[data-skin="matrix"] .orhead h2{fon
   // цель дня и маршрут
   const tv = document.getElementById("view-train"), goal = document.createElement("div"); goal.className = "ogoal";
   tv.insertBefore(goal, tv.firstChild);
-  const route = document.createElement("div"); route.className = "oroute"; goal.after(route);
+  const exam = document.createElement("div"); exam.className = "oexam"; goal.after(exam);
+  const route = document.createElement("div"); route.className = "oroute"; exam.after(route);
+  /* отсчёт до ЕГЭ по физике (проект расписания ЕГЭ-2027: физика — 10 июня) и план на сегодня */
+  const EXAM_DEFAULT = "2027-06-10", PLAN_WEAK = 10;
+  const examDate = () => /^\d{4}-\d{2}-\d{2}$/.test(prefs.examDate || "") ? prefs.examDate : EXAM_DEFAULT;
+  const daysToExam = () => Math.round((new Date(examDate() + "T09:00") - new Date(dayKey() + "T09:00")) / 864e5);
+  function weakestSec() {
+    const sc = SECTIONS.map(([k]) => { const fs = F.filter(f => f.sec === k), seen = fs.filter(f => state.f[f.id]);
+      const n = seen.reduce((a, f) => a + state.f[f.id].n, 0), ok = seen.reduce((a, f) => a + state.f[f.id].ok + state.f[f.id].mid * .5, 0);
+      return { k, seen: seen.length, acc: n ? ok / n : 1, learned: fs.filter(f => state.f[f.id] && boxOf(state.f[f.id]) >= 3).length / fs.length }; });
+    const started = sc.filter(x => x.seen && x.learned < .8).sort((a, b) => a.acc - b.acc || a.learned - b.learned);
+    if (started.length) return started[0].k;
+    const fresh = sc.find(x => !x.seen); return (fresh || sc.sort((a, b) => a.learned - b.learned)[0]).k;
+  }
+  let examEditing = false;
+  function drawExam() {
+    if (examEditing) return;
+    const left = daysToExam(), date = new Date(examDate() + "T12:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+    if (left < 0) { exam.innerHTML = `<div class="ex-top"><div class="ex-t"><b>ЕГЭ по физике прошёл</b><small>${date} · <button class="ex-ch" data-ex="edit">изменить дату</button></small></div></div>`; return; }
+    const learned = F.filter(f => state.f[f.id] && boxOf(state.f[f.id]) >= 3).length, rest = Math.max(0, F.length - learned);
+    const pace = left > 0 ? Math.ceil(rest / left) : rest, due = srsCounts().due, dd = state.days[dayKey()] || { n: 0 }, n = dd.n || 0;
+    const wk = weakestSec(), t0 = new Date(dayKey() + "T00:00").getTime();
+    const wkDone = state.log.filter(l => l.t >= t0 && BY_ID[l.id] && BY_ID[l.id].sec === wk).length;
+    const any = Object.keys(state.f).length > 0;
+    const items = [
+      [due === 0, due ? `Повторить ${due} ${plural(due, "формулу", "формулы", "формул")}` : (any ? "Повторения на сегодня сделаны" : "Повторять сегодня нечего"), due ? "rev" : ""],
+      [wkDone >= PLAN_WEAK, `${PLAN_WEAK} формул по слабому разделу «${esc(SEC_NAME[wk])}» · ${Math.min(wkDone, PLAN_WEAK)}/${PLAN_WEAK}`, wkDone >= PLAN_WEAK ? "" : "weak:" + wk],
+      [n >= GOAL, `Цель дня: ${Math.min(n, GOAL)}/${GOAL} формул`, n >= GOAL ? "" : "goal"]];
+    const done = items.filter(x => x[0]).length;
+    exam.innerHTML = `<div class="ex-top"><div class="ex-days"><b>${left}</b><span>${plural(left, "день", "дня", "дней")}</span></div>
+      <div class="ex-t"><b>${left === 0 ? "ЕГЭ по физике сегодня!" : "до ЕГЭ по физике"}</b><small>${date} · <button class="ex-ch" data-ex="edit">изменить</button></small>
+      <small>${rest ? `Учи ~${pace} ${plural(pace, "новую формулу", "новые формулы", "новых формул")} в день — и к экзамену выучишь все` : "Все формулы выучены — теперь только повторять!"}</small></div></div>
+      <div class="ex-h">План на сегодня · ${done}/3</div>
+      ${items.map(([ok, txt, act]) => `<button class="ex-it ${ok ? "ok" : ""}" ${act && !ok ? `data-plan="${act}"` : "disabled"}><i>${ok ? "✓" : ""}</i><span>${txt}</span>${act && !ok ? "<em>›</em>" : ""}</button>`).join("")}`;
+  }
+  const openSec = k => { const s = document.getElementById("secSel"); if (s.value !== k) { s.value = k; s.dispatchEvent(new Event("change")); } };
+  exam.addEventListener("click", e => {
+    const ed = e.target.closest("[data-ex]");
+    if (ed && ed.dataset.ex === "edit") {
+      examEditing = true;
+      exam.innerHTML = `<div class="ex-t"><b>Дата экзамена</b><small>По проекту расписания ЕГЭ-2027 физика — 10 июня. Если у тебя другая дата (досрочный период, резервный день), поставь её здесь.</small></div>
+        <div class="ex-edit"><input type="date" id="exIn" value="${examDate()}"><div class="row"><button class="btn primary" data-ex="save">Сохранить</button><button class="btn" data-ex="reset">Вернуть 10 июня 2027</button><button class="btn" data-ex="cancel">Отмена</button></div></div>`;
+      return;
+    }
+    if (ed) {
+      if (ed.dataset.ex === "save") { const v = document.getElementById("exIn").value; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { prefs.examDate = v; savePrefs(); } }
+      if (ed.dataset.ex === "reset") { delete prefs.examDate; savePrefs(); }
+      examEditing = false; drawExam(); return;
+    }
+    const b = e.target.closest("[data-plan]"); if (!b) return;
+    const a = b.dataset.plan;
+    if (a === "rev") { if (kind !== "write") setKind("write"); setMode("srs"); openSec("all"); }
+    else if (a.startsWith("weak:")) { openSec(a.slice(5)); }
+    else openSec(document.getElementById("secSel").value);
+    recent = []; nextQuestion(); drawRoute(); setRoute(false);
+  });
   const back = document.createElement("div"); back.className = "oback"; back.innerHTML = `<button type="button">← Маршрут</button><span></span>`; route.after(back);
   const GLYPH = { all: ["∑", "#2F45E0"], kin: ["v", "#2F45E0"], dyn: ["F", "#7B5CFF"], cons: ["p", "#16A66B"], stat: ["ρ", "#0EA5B7"], mkt: ["T", "#FF7A1A"], es: ["q", "#E0479E"], dc: ["I", "#D9A010"], mag: ["B", "#2563EB"], osc: ["λ", "#8B5CF6"], ac: ["~", "#14B8A6"], opt: ["n", "#F43F5E"], qnt: ["hν", "#6D28D9"] };
   const GOAL = 20, ROW = 118;
   const secF = k => F.filter(f => k === "all" || f.sec === k);
   const learned = k => secF(k).filter(f => state.f[f.id] && boxOf(state.f[f.id]) >= 3).length;
-  const setMode = on => { H.classList.toggle("orf-route", on); scrollTo(0, 0); };
+  const setRoute = on => { H.classList.toggle("orf-route", on); scrollTo(0, 0); };
   function drawRoute() {
     const cur = document.getElementById("secSel").value, list = [["all", "Все разделы"], ...SECTIONS], W = 100;
     const pct = Math.round(learned("all") / F.length * 100);
@@ -3796,10 +3878,10 @@ html.orf[data-skin="matrix"] .olab b,html.orf[data-skin="matrix"] .orhead h2{fon
           <span class="olab"><b>${n}</b><span>${tot} ${plural(tot, "формула", "формулы", "формул")}</span><i><s style="width:${(p * 100).toFixed(0)}%"></s></i><em>${Math.round(p * 100)}% выучено</em></span></button>`; }).join("")}</div>`;
     const [g, col] = GLYPH[cur] || GLYPH.all; back.querySelector("span").textContent = cur === "all" ? "Все разделы" : SEC_NAME[cur]; back.style.setProperty("--tc", col);
   }
-  route.addEventListener("click", e => { const b = e.target.closest(".onode"); if (!b) return; const s = document.getElementById("secSel"); if (s.value !== b.dataset.sec) { s.value = b.dataset.sec; s.dispatchEvent(new Event("change")); } drawRoute(); setMode(false); });
-  back.querySelector("button").onclick = () => { drawRoute(); setMode(true); };
-  document.getElementById("tab-train").addEventListener("click", () => { if (activeView === "train" && !duel) setMode(true); });
-  setMode(true);
+  route.addEventListener("click", e => { const b = e.target.closest(".onode"); if (!b) return; const s = document.getElementById("secSel"); if (s.value !== b.dataset.sec) { s.value = b.dataset.sec; s.dispatchEvent(new Event("change")); } drawRoute(); setRoute(false); });
+  back.querySelector("button").onclick = () => { drawRoute(); setRoute(true); };
+  document.getElementById("tab-train").addEventListener("click", () => { if (activeView === "train" && !duel) setRoute(true); });
+  setRoute(true);
   let lastDuel = false;
   function refresh() {
     try {
@@ -3808,8 +3890,8 @@ html.orf[data-skin="matrix"] .olab b,html.orf[data-skin="matrix"] .orhead h2{fon
       jc.innerHTML = BOLT + dayPts(state.days[dayKey()]);
       lc.textContent = "ур. " + lvlOf(myPts());
       av.innerHTML = avHTML(myAv(), me.name || "Ты", "", me.id);
-      if (duel && !lastDuel) setMode(false); lastDuel = !!duel;
-      if (H.classList.contains("orf-route")) drawRoute();
+      if (duel && !lastDuel) setRoute(false); lastDuel = !!duel;
+      if (H.classList.contains("orf-route")) { drawRoute(); drawExam(); }
     } catch (e) {}
   }
   const wrap = name => { const f = window[name]; if (typeof f !== "function") return; window[name] = function () { const r = f.apply(this, arguments); refresh(); return r; }; };
